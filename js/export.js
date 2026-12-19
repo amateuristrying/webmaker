@@ -227,7 +227,7 @@ function sliceScreen(canvas, spec, index) {
   return out.toDataURL('image/png');
 }
 
-function download(blob, filename) {
+export function download(blob, filename) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;

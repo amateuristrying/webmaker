@@ -1,6 +1,6 @@
 import { loadProject, saveProject, getItem, setItem } from './store.js';
 import { VIEWS, ANIMATIONS, HOVERS, pathD, renderElement } from './render.js';
-import { exportProject, downloadLongImage, prepareKit, downloadBuiltSite } from './export.js';
+import { exportProject, downloadLongImage, prepareKit, downloadBuiltSite, download, slug } from './export.js';
 import { STACKS, kickoffPrompt, buildWithClaude } from './agent.js';
 import { FONTS, loadBuiltInFonts, registerCustomFonts } from './fonts.js';
 
@@ -95,7 +95,8 @@ function persist() {
       .catch((e) => toast('Could not save: ' + e.message));
   }, 300);
 }
-window.addEventListener('pagehide', () => saveProject(project));
+let replacing = false; // set while a project file is being opened, so the old project isn't saved over it
+window.addEventListener('pagehide', () => replacing || saveProject(project));
 
 const undoStacks = new Map(); // "pageId:view" -> snapshots
 const historyKey = () => `${ui.pageId}:${ui.view}`;
@@ -1163,6 +1164,7 @@ function openSetup(first) {
   F('apiKey').value = apiKey;
   $('.ai-fields').hidden = !s.ai;
   $('#setupCancel').hidden = first;
+  $('#saveProjectBtn').hidden = first;
   setupForm.querySelector('[type=submit]').textContent = first ? 'Start designing' : 'Save';
   $('#setup').hidden = false;
   F('name').focus();
@@ -1190,6 +1192,37 @@ setupForm.onsubmit = async (e) => {
 };
 $('#setupCancel').onclick = () => ($('#setup').hidden = true);
 $('#settingsBtn').onclick = () => openSetup(false);
+
+// ---------- project files (move a project between browsers or sites) ----------
+
+$('#saveProjectBtn').onclick = () => {
+  // Images and uploaded fonts are already data URLs, so one JSON file holds everything.
+  // The API key is stored apart from the project and never ends up in here.
+  const file = { webmaker: 1, savedAt: new Date().toISOString(), project };
+  download(new Blob([JSON.stringify(file)], { type: 'application/json' }), `${slug(project.name)}.webmaker`);
+  toast('Saved. Open it anywhere with ⚙ → Open project file.');
+};
+
+$('#openProjectBtn').onclick = () => $('#projectInput').click();
+
+$('#projectInput').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  let incoming;
+  try {
+    incoming = JSON.parse(await file.text()).project;
+  } catch {}
+  if (!incoming?.pages?.length || !incoming.pages.every((p) => p.web?.elements && p.mobile?.elements)) {
+    return toast('That file is not a Webmaker project.');
+  }
+  const hasWork = project.pages.some((p) => p.web.elements.length || p.mobile.elements.length);
+  if (hasWork && !confirm(`Replace "${project.name}" with "${incoming.name}"? Save the current project first if you want to keep it.`)) return;
+  replacing = true;
+  clearTimeout(saveTimer);
+  await saveProject(incoming);
+  location.reload();
+};
 
 // ---------- Build with Claude ----------
 
