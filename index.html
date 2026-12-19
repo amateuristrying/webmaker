@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Webmaker — show the AI where things go</title>
+  <link rel="stylesheet" href="css/landing.css">
+</head>
+<body>
+  <nav class="nav">
+    <a class="brand" href="index.html"><span class="mark">&lt;/&gt;</span> webmaker</a>
+    <a class="nav-link" href="app.html">Open editor</a>
+  </nav>
+
+  <main class="hero">
+    <section class="copy">
+      <p class="eyebrow">// a sketchpad for AI-built websites</p>
+      <h1>Show the AI<br>where things go.</h1>
+      <p class="lede">
+        Drop your screenshots and illustrations onto a blank page — or right on top of
+        your localhost site — scribble notes, and export a brief any AI coding tool can build from.
+      </p>
+      <a class="cta" href="app.html">Try Webmaker <span aria-hidden="true">→</span></a>
+      <ul class="points">
+        <li>Web + mobile, kept together</li>
+        <li>Paste, write, draw</li>
+        <li>Works over localhost</li>
+      </ul>
+    </section>
+    <section class="visual" aria-hidden="true">
+      <div id="ascii"></div>
+    </section>
+  </main>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <script type="module" src="js/landing.js"></script>
+</body>
+</html>

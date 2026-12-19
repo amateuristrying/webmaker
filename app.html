@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Webmaker — Editor</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body class="tool-select">
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="mark">&lt;/&gt;</span> webmaker</a>
+    <input id="projectName" class="project-name" spellcheck="false" aria-label="Project name">
+    <button id="settingsBtn" class="icon-btn" title="Project settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+    </button>
+
+    <div class="seg" id="viewSeg">
+      <button data-view="web">Web</button>
+      <button data-view="mobile">Mobile</button>
+    </div>
+
+    <form id="connectForm" class="connect" title="Show a running site under this page">
+      <span class="dot"></span>
+      <input id="urlInput" placeholder="http://localhost:3000" spellcheck="false" aria-label="Site URL">
+      <button type="submit" id="connectBtn">Connect</button>
+      <button type="button" id="disconnectBtn" title="Disconnect site" hidden>×</button>
+    </form>
+
+    <button id="previewBtn" class="secondary" title="Open this page in a new tab">Preview ↗</button>
+    <div class="menu-wrap">
+      <button id="imageMenuBtn" class="secondary">Download image</button>
+      <div id="imageMenu" class="menu" hidden>
+        <p id="imageMenuLabel"></p>
+        <button data-format="png">Long PNG</button>
+        <button data-format="jpeg">Long JPEG</button>
+      </div>
+    </div>
+    <div class="menu-wrap">
+      <button id="exportMenuBtn" class="primary">Export for AI ▾</button>
+      <div id="exportMenu" class="menu" hidden>
+        <button id="exportKitBtn">Download kit (.zip)<small>Brief, screens and assets<span class="ai-only">, plus AGENTS.md / CLAUDE.md</span></small></button>
+        <button id="copyPromptBtn" class="ai-only">Copy agent prompt<small>Paste into Claude Code, Cursor, etc.</small></button>
+        <button id="buildMenuBtn" class="ai-only">Build with Claude…<small>Generate a working site right here</small></button>
+      </div>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside class="pages">
+      <div class="pages-head">
+        <span>Pages</span>
+        <button id="addPage" title="Add page">+</button>
+      </div>
+      <ul id="pageList"></ul>
+      <dl class="help">
+        <dt>⌘V</dt><dd>Paste screenshot / text</dd>
+        <dt>V T P C</dt><dd>Select · Text · Draw · Comment</dd>
+        <dt>2× click</dt><dd>Edit text (or Enter)</dd>
+        <dt>I</dt><dd>Interact with site</dd>
+        <dt>[ ]</dt><dd>Send back / bring front</dd>
+        <dt>⌫</dt><dd>Delete</dd>
+        <dt>⌘Z</dt><dd>Undo</dd>
+      </dl>
+    </aside>
+
+    <section id="stage" class="stage">
+      <div id="sizer" class="sizer">
+        <div id="artboard" class="artboard">
+          <iframe id="site" title="Connected site" hidden></iframe>
+          <div id="layer"></div>
+          <svg id="draft"></svg>
+          <div id="guides"></div>
+          <div id="emptyHint" class="empty-hint">
+            Paste a screenshot (⌘V) or drop images here.<br>
+            Press <b>T</b> to write, <b>P</b> to draw, <b>C</b> to comment.
+          </div>
+        </div>
+      </div>
+      <div class="screen-actions">
+        <button id="addScreen">+ Add screen</button>
+        <button id="removeScreen">− Remove last screen</button>
+      </div>
+    </section>
+
+    <aside id="inspector" class="inspector"></aside>
+  </div>
+
+  <div class="dock">
+    <button data-tool="select" title="Select (V)">
+      <svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg>
+    </button>
+    <button data-tool="text" title="Text (T)">
+      <svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v14M9 19h6"/></svg>
+    </button>
+    <button data-tool="pen" title="Draw (P)">
+      <svg viewBox="0 0 24 24"><path d="M4 20c3-1 4-4 7-7l6-6 2 2-6 6c-3 3-6 4-9 5z"/></svg>
+    </button>
+    <button data-tool="comment" title="Comment (C)">
+      <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>
+    </button>
+    <button id="imageBtn" title="Add image">
+      <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg>
+    </button>
+    <span class="sep"></span>
+    <div id="swatches" class="swatches"></div>
+    <span class="sep"></span>
+    <div id="sizes" class="sizes"></div>
+    <span class="sep"></span>
+    <button id="interactBtn" title="Interact with the connected site (I)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>
+    </button>
+    <button id="undoBtn" title="Undo (⌘Z)">
+      <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/></svg>
+    </button>
+    <button id="deleteBtn" title="Delete (⌫)">
+      <svg viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/></svg>
+    </button>
+  </div>
+
+  <div class="zoom">
+    <button id="zoomOut" title="Zoom out">−</button>
+    <button id="zoomFit" title="Fit width"><span id="zoomLabel">100%</span></button>
+    <button id="zoomIn" title="Zoom in">+</button>
+  </div>
+
+  <div id="interactBanner" class="banner" hidden>
+    Interacting with the live site — click the globe or press <b>I</b> to draw again.
+  </div>
+
+  <!-- Step 1: choose a view -->
+  <div id="chooser" class="chooser" hidden>
+    <h1>What are you designing?</h1>
+    <div class="choices">
+      <button data-choose="web">
+        <span class="frame frame-web"><i></i></span>
+        <strong>Web view</strong>
+        <small>1440 px wide · 900 px screens</small>
+      </button>
+      <button data-choose="mobile">
+        <span class="frame frame-mobile"><i></i></span>
+        <strong>Mobile view</strong>
+        <small>390 px wide · 844 px screens</small>
+      </button>
+    </div>
+    <p>Both views share the same pages — you can switch at any time.</p>
+  </div>
+
+  <!-- Step 2: project setup (also opened from the gear button) -->
+  <div id="setup" class="modal" hidden>
+    <form id="setupForm" class="sheet">
+      <header>
+        <h2>Set up your project</h2>
+        <p>Everything here can be changed later from the ⚙ button.</p>
+      </header>
+      <div class="sheet-body two-col">
+        <section class="fields">
+          <label>Project name
+            <input name="name" required autocomplete="off">
+          </label>
+          <label>What are you building?
+            <textarea name="description" rows="2" placeholder="A landing page for a credit-building app for students"></textarea>
+          </label>
+          <label>Look and feel <small>optional</small>
+            <input name="style" placeholder="Clean and friendly, lots of white space, green accents" autocomplete="off">
+          </label>
+          <div class="row">
+            <label>Brand colors
+              <span class="color-row">
+                <input type="color" name="c1"><input type="color" name="c2"><input type="color" name="c3">
+              </span>
+            </label>
+            <label>Main font
+              <select name="defaultFont"></select>
+            </label>
+          </div>
+          <label class="switch-row">
+            <input type="checkbox" name="ai">
+            <span class="switch"></span>
+            <span><b>AI features</b>
+              <small>Agent notes per element, asset vs. reference images, agent prompts (AGENTS.md / CLAUDE.md) in the export, and Build with Claude.</small>
+            </span>
+          </label>
+          <div class="ai-fields">
+            <label>Coding agents should build it with
+              <select name="stack"></select>
+            </label>
+            <label>Claude API key <small>optional — only for Build with Claude, kept in this browser and never exported</small>
+              <input name="apiKey" type="password" placeholder="sk-ant-…" autocomplete="off">
+            </label>
+          </div>
+        </section>
+        <aside class="directions">
+          <h3>How it works</h3>
+          <ol>
+            <li><b>Lay it out.</b> Paste screenshots and illustrations (⌘V) or drag them in. Dashed lines mark where each screen ends.</li>
+            <li><b>Mark it up.</b> <kbd>T</kbd> to write, <kbd>P</kbd> to draw, <kbd>C</kbd> to drop a comment pin.</li>
+            <li><b>Style and animate.</b> Select anything and use the panel on the right: fonts, sizes, alignment, transitions, hover effects and links.</li>
+            <li><b>Check it.</b> <i>Preview ↗</i> opens the page in a new tab with the transitions running.</li>
+            <li><b>Hand it off.</b> <i>Export for AI</i> gives your coding agent a ready kit, or build it with Claude right here.</li>
+          </ol>
+          <p class="tip">Already have a site running? Type its localhost address in the top bar to mark changes right on top of it.</p>
+        </aside>
+      </div>
+      <footer>
+        <button type="button" id="setupCancel" class="ghost">Cancel</button>
+        <button type="submit" class="primary">Start designing</button>
+      </footer>
+    </form>
+  </div>
+
+  <!-- Build with Claude -->
+  <div id="buildModal" class="modal" hidden>
+    <div class="sheet narrow">
+      <header>
+        <h2>Build with Claude</h2>
+        <p>Claude reads your screens, brief and agent instructions, then writes a working <code>index.html</code>. This uses your Claude API credits.</p>
+      </header>
+      <div class="sheet-body">
+        <label id="buildKeyRow">Claude API key <small>kept in this browser only</small>
+          <input id="buildKey" type="password" placeholder="sk-ant-…" autocomplete="off">
+        </label>
+        <label class="check-row" id="buildUpdateRow" hidden>
+          <input type="checkbox" id="buildUpdate" checked> Update the last build instead of starting over
+        </label>
+        <label>Anything else for this run? <small>optional</small>
+          <textarea id="buildRequest" rows="3" placeholder="e.g. Make the hero headline bigger and add a pricing section"></textarea>
+        </label>
+        <div id="buildStatus" class="build-status"></div>
+        <pre id="buildLog" class="build-log" hidden></pre>
+      </div>
+      <footer>
+        <button type="button" id="buildClose" class="ghost">Close</button>
+        <span class="spacer"></span>
+        <button type="button" id="buildOpen" class="secondary" hidden>Open site ↗</button>
+        <button type="button" id="buildDownload" class="secondary" hidden>Download site (.zip)</button>
+        <button type="button" id="buildStop" class="secondary" hidden>Stop</button>
+        <button type="button" id="buildGo" class="primary">Build site</button>
+      </footer>
+    </div>
+  </div>
+
+  <input type="file" id="fileInput" accept="image/*" multiple hidden>
+  <input type="file" id="fontInput" accept=".ttf,.otf,.woff,.woff2" hidden>
+  <div id="toast" class="toast"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Preview — Webmaker</title>
+  <link rel="stylesheet" href="css/preview.css">
+</head>
+<body>
+  <main id="root"></main>
+
+  <div class="bar" id="bar">
+    <span class="mark">&lt;/&gt;</span>
+    <select id="pageSelect" aria-label="Page"></select>
+    <div class="seg" id="viewSeg">
+      <button data-view="web">Web</button>
+      <button data-view="mobile">Mobile</button>
+    </div>
+    <label><input type="checkbox" id="drawings"> Drawings</label>
+    <button id="replay" title="Play the transitions again">Replay ↻</button>
+    <span class="live" title="Updates as you edit in Webmaker">● live</span>
+  </div>
+
+  <script type="module" src="js/preview.js"></script>
+</body>
+</html>
