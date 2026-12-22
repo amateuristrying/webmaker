@@ -1,10 +1,34 @@
+/* Dark is the default; [data-theme] is set by js/theme.js. */
+:root {
+  color-scheme: dark;
+  --bg: #000;
+  --text: #f2f2f2;
+  --strong: #fff;
+  --soft: #a8a8a8;
+  --muted: #9a9a9a;
+  --faint: #7a7a7a;
+  --hover: #1c1c1f;
+  --glow: rgba(255,255,255,.18);
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fafaf8;
+  --text: #1a1a1c;
+  --strong: #000;
+  --soft: #4c4c52;
+  --muted: #5f5f66;
+  --faint: #6c6c73;
+  --hover: #ececea;
+  --glow: rgba(0,0,0,.2);
+}
+
 * { box-sizing: border-box; }
 
 html, body {
   margin: 0;
   min-height: 100%;
-  background: #000;
-  color: #f2f2f2;
+  background: var(--bg);
+  color: var(--text);
   font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
 }
 
@@ -19,7 +43,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: 10px;
-  color: #fff;
+  color: var(--strong);
   text-decoration: none;
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -27,8 +51,8 @@ html, body {
 
 .mark {
   font-family: ui-monospace, Menlo, monospace;
-  background: #fff;
-  color: #000;
+  background: var(--strong);
+  color: var(--bg);
   padding: 2px 7px;
   border-radius: 6px;
   font-weight: 800;
@@ -36,11 +60,32 @@ html, body {
 }
 
 .nav-link {
-  color: #9a9a9a;
+  color: var(--muted);
   text-decoration: none;
   font-size: 14px;
 }
-.nav-link:hover { color: #fff; }
+.nav-link:hover { color: var(--strong); }
+
+.nav-right { display: flex; align-items: center; gap: 14px; }
+
+.theme-toggle {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.theme-toggle:hover { background: var(--hover); color: var(--strong); }
+.theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The icon shows the theme you are in. */
+.theme-toggle .sun, [data-theme="light"] .theme-toggle .moon { display: none; }
+[data-theme="light"] .theme-toggle .sun { display: block; }
 
 .hero {
   display: grid;
@@ -55,7 +100,7 @@ html, body {
 
 .eyebrow {
   font-family: ui-monospace, Menlo, monospace;
-  color: #7a7a7a;
+  color: var(--faint);
   font-size: 13px;
   margin: 0 0 18px;
 }
@@ -69,7 +114,7 @@ h1 {
 }
 
 .lede {
-  color: #a8a8a8;
+  color: var(--soft);
   font-size: 18px;
   margin: 0 0 34px;
 }
@@ -78,15 +123,15 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: #fff;
-  color: #000;
+  background: var(--strong);
+  color: var(--bg);
   text-decoration: none;
   font-weight: 600;
   padding: 14px 24px;
   border-radius: 999px;
   transition: transform .15s ease, box-shadow .15s ease;
 }
-.cta:hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(255,255,255,.18); }
+.cta:hover { transform: translateY(-1px); box-shadow: 0 8px 30px var(--glow); }
 .cta span { transition: transform .15s ease; }
 .cta:hover span { transform: translateX(3px); }
 
@@ -97,11 +142,11 @@ h1 {
   list-style: none;
   padding: 0;
   margin: 36px 0 0;
-  color: #6f6f6f;
+  color: var(--faint);
   font-size: 13px;
   font-family: ui-monospace, Menlo, monospace;
 }
-.points li::before { content: "+ "; color: #fff; }
+.points li::before { content: "+ "; color: var(--strong); }
 
 .visual {
   position: relative;

@@ -46,8 +46,8 @@ scene.add(logo);
 
 const renderer = new THREE.WebGLRenderer();
 const effect = new AsciiEffect(renderer, ' .:-+*=%@#', { invert: true, resolution: 0.2 });
-effect.domElement.style.color = '#ededed';
-effect.domElement.style.backgroundColor = '#000';
+effect.domElement.style.color = 'var(--text)';
+effect.domElement.style.backgroundColor = 'transparent';
 host.appendChild(effect.domElement);
 
 function resize() {
