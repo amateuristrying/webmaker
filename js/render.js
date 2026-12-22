@@ -37,6 +37,12 @@ export function pathD(points) {
   return d + ` L${last[0]} ${last[1]}`;
 }
 
+function svgNode(tag, attrs) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+
 // opts.n: the number shown on a comment pin.
 export function renderElement(el, opts = {}) {
   const node = document.createElement('div');
@@ -70,11 +76,13 @@ export function renderElement(el, opts = {}) {
     node.style.width = el.w + 'px';
     node.style.height = el.h + 'px';
     const d = pathD(el.points);
-    node.innerHTML =
-      `<svg viewBox="0 0 ${el.w} ${el.h}" preserveAspectRatio="none">` +
-      `<path class="hit" d="${d}" stroke="transparent" stroke-width="${el.stroke + 14}" fill="none" stroke-linecap="round"/>` +
-      `<path d="${d}" stroke="${el.color}" stroke-width="${el.stroke}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
-      `</svg>`;
+    const svg = svgNode('svg', { viewBox: `0 0 ${el.w} ${el.h}`, preserveAspectRatio: 'none' });
+    const line = { d, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
+    svg.append(
+      svgNode('path', { ...line, class: 'hit', stroke: 'transparent', 'stroke-width': el.stroke + 14 }),
+      svgNode('path', { ...line, stroke: el.color, 'stroke-width': el.stroke }),
+    );
+    node.append(svg);
   } else if (el.type === 'comment') {
     node.textContent = opts.n ?? '';
     node.title = el.text || 'Empty comment';

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Webmaker — Editor</title>
+  <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body class="tool-select">
@@ -58,8 +59,12 @@
         <dt>2× click</dt><dd>Edit text (or Enter)</dd>
         <dt>I</dt><dd>Interact with site</dd>
         <dt>[ ]</dt><dd>Send back / bring front</dd>
+        <dt>⌘C ⌘D</dt><dd>Copy · Duplicate</dd>
+        <dt>← ↑ → ↓</dt><dd>Nudge (⇧ = 10px)</dd>
+        <dt>⌥ drag</dt><dd>Move without snapping</dd>
+        <dt>⌘ scroll</dt><dd>Zoom</dd>
         <dt>⌫</dt><dd>Delete</dd>
-        <dt>⌘Z</dt><dd>Undo</dd>
+        <dt>⌘Z ⇧⌘Z</dt><dd>Undo · Redo</dd>
       </dl>
     </aside>
 
@@ -111,6 +116,9 @@
     </button>
     <button id="undoBtn" title="Undo (⌘Z)">
       <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/></svg>
+    </button>
+    <button id="redoBtn" title="Redo (⇧⌘Z)">
+      <svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3"/></svg>
     </button>
     <button id="deleteBtn" title="Delete (⌫)">
       <svg viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13"/></svg>
@@ -245,7 +253,7 @@
   <input type="file" id="fileInput" accept="image/*" multiple hidden>
   <input type="file" id="fontInput" accept=".ttf,.otf,.woff,.woff2" hidden>
   <input type="file" id="projectInput" accept=".webmaker,.json,application/json" hidden>
-  <div id="toast" class="toast"></div>
+  <div id="toast" class="toast" role="status"></div>
 
   <script type="module" src="js/app.js"></script>
 </body>

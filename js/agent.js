@@ -9,7 +9,7 @@ export const STACKS = {
   astro: 'Astro',
 };
 
-const SDK_URL = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk/+esm';
+const SDK_URL = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.24.0/+esm'; // pinned: this code handles the user's API key
 const MODEL = 'claude-opus-5-5';
 
 export function kickoffPrompt(project) {
@@ -86,6 +86,7 @@ export async function buildWithClaude({ apiKey, project, kit, currentHtml, reque
       'Reply with one complete, self-contained `index.html` in a single ```html code block and nothing after it:',
       '- Plain HTML, CSS and JavaScript for this preview, whatever stack is listed above. Inline all CSS and JS; no build step.',
       '- Reference images exactly as `assets/<file>` and fonts as `assets/fonts/<file>`, using the paths in the brief. Webmaker serves them.',
+      '- The page runs in a sandbox: do not use localStorage, sessionStorage, cookies or IndexedDB.',
       '- If there is more than one page, put them all in this file with hash routing (`#/page-name`) and working navigation between them.',
     ].join('\n');
 

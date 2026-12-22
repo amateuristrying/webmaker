@@ -2,10 +2,11 @@ import { loadProject, saveProject, getItem, setItem } from './store.js';
 import { VIEWS, ANIMATIONS, HOVERS, pathD, renderElement } from './render.js';
 import { exportProject, downloadLongImage, prepareKit, downloadBuiltSite, download, slug } from './export.js';
 import { STACKS, kickoffPrompt, buildWithClaude } from './agent.js';
+import { cleanElement, cleanProject, emptyProject, newPage, uid } from './project.js';
+import { snap, snapTargets } from './snap.js';
 import { FONTS, loadBuiltInFonts, registerCustomFonts } from './fonts.js';
 
 const $ = (sel) => document.querySelector(sel);
-const uid = () => Math.random().toString(36).slice(2, 10);
 
 const COLORS = ['#111111', '#ffffff', '#ff3b30', '#ff9500', '#34c759', '#0a84ff', '#af52de'];
 const SIZES = { label: ['S', 'M', 'L', 'XL'], pen: [2, 4, 8, 16], text: [16, 24, 40, 64] };
@@ -23,37 +24,8 @@ const chooser = $('#chooser');
 
 // ---------- state ----------
 
-const newPage = (name) => ({
-  id: uid(),
-  name,
-  url: '',
-  notes: '',
-  web: { screens: 1, elements: [] },
-  mobile: { screens: 1, elements: [] },
-});
-
-const project = (await loadProject().catch(() => null)) || {
-  name: 'Untitled project',
-  pages: [newPage('Home')],
-};
-project.settings = {
-  setupDone: false,
-  description: '',
-  style: '',
-  colors: ['#111111', '#34c759', '#ffffff'],
-  defaultFont: 'Inter',
-  ai: true,
-  stack: 'html',
-  ...project.settings,
-};
-project.fonts ??= [];
-
-// A text box or comment left empty (e.g. the tab closed mid-edit) is invisible noise; drop it.
-for (const p of project.pages) {
-  for (const v of Object.keys(VIEWS)) {
-    p[v].elements = p[v].elements.filter((e) => !['text', 'comment'].includes(e.type) || e.text.trim());
-  }
-}
+const project = cleanProject(await loadProject().catch(() => null)) || emptyProject();
+navigator.storage?.persist?.(); // ask the browser not to evict the design when disk space runs low
 
 let apiKey = (await getItem('apiKey').catch(() => '')) || '';
 
@@ -87,25 +59,50 @@ const modalOpen = () => !chooser.hidden || !!document.querySelector('.modal:not(
 // Open preview tabs listen on this channel and redraw when the project is saved.
 const channel = new BroadcastChannel('webmaker');
 let saveTimer;
-function persist() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    saveProject(project)
-      .then(() => channel.postMessage('saved'))
-      .catch((e) => toast('Could not save: ' + e.message));
-  }, 300);
-}
-let replacing = false; // set while a project file is being opened, so the old project isn't saved over it
-window.addEventListener('pagehide', () => replacing || saveProject(project));
+let dirty = false; // edits not written yet
+let stale = false; // another editor tab saved a newer version
+let replacing = false; // a project file is being opened, so the old project must not be saved over it
 
-const undoStacks = new Map(); // "pageId:view" -> snapshots
-const historyKey = () => `${ui.pageId}:${ui.view}`;
+function save() {
+  dirty = false;
+  return saveProject(project)
+    .then(() => channel.postMessage('saved'))
+    .catch((e) => {
+      dirty = true;
+      toast('Could not save: ' + e.message);
+    });
+}
+function persist() {
+  dirty = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 300);
+}
+window.addEventListener('pagehide', () => dirty && !replacing && save());
+
+// With the editor open in two tabs, pick up the other tab's work when coming back to this one.
+channel.onmessage = () => (stale = true);
+function reloadIfStale() {
+  if (!stale || dirty || buildAbort || document.hidden) return;
+  replacing = true;
+  location.reload();
+}
+window.addEventListener('focus', reloadIfStale);
+document.addEventListener('visibilitychange', reloadIfStale);
+
+const histories = new Map(); // "pageId:view" -> { undo: snapshots, redo: snapshots }
+function pageHistory() {
+  const key = `${ui.pageId}:${ui.view}`;
+  if (!histories.has(key)) histories.set(key, { undo: [], redo: [] });
+  return histories.get(key);
+}
+const snapshot = () => ({ screens: doc().screens, elements: doc().elements.map((e) => ({ ...e })) });
 
 function checkpoint() {
-  const stack = undoStacks.get(historyKey()) || [];
-  stack.push({ screens: doc().screens, elements: doc().elements.map((e) => ({ ...e })) });
-  if (stack.length > 100) stack.shift();
-  undoStacks.set(historyKey(), stack);
+  const h = pageHistory();
+  h.undo.push(snapshot());
+  if (h.undo.length > 100) h.undo.shift();
+  h.redo = [];
+  renderHistoryButtons();
 }
 
 function change(fn) {
@@ -115,13 +112,21 @@ function change(fn) {
   render();
 }
 
-function undo() {
-  const snap = undoStacks.get(historyKey())?.pop();
-  if (!snap) return;
-  Object.assign(doc(), snap);
-  ui.selectedId = null;
+function timeTravel(from, to) {
+  const h = pageHistory();
+  if (!h[from].length) return;
+  h[to].push(snapshot());
+  Object.assign(doc(), h[from].pop());
+  if (!findEl(ui.selectedId)) ui.selectedId = null;
   persist();
   render();
+}
+const undo = () => timeTravel('undo', 'redo');
+const redo = () => timeTravel('redo', 'undo');
+
+function renderHistoryButtons() {
+  $('#undoBtn').disabled = !pageHistory().undo.length;
+  $('#redoBtn').disabled = !pageHistory().redo.length;
 }
 
 // ---------- rendering ----------
@@ -152,6 +157,7 @@ function renderChrome() {
   $('#interactBanner').hidden = !ui.interact;
   $('#deleteBtn').disabled = !ui.selectedId;
   $('#removeScreen').disabled = doc().screens <= 1;
+  renderHistoryButtons();
 }
 
 function renderPages() {
@@ -283,7 +289,7 @@ function pagePanel() {
   let html = `<div class="title">${esc(p.name)} · ${spec().label}</div>
     <div class="group">
       <p class="hint">Select anything on the canvas to style it. Click text twice (or press <kbd>Enter</kbd>) to edit it.</p>
-      ${field('Page name', `<input data-scope="page" data-k="name" value="${esc(p.name)}">`)}
+      ${field('Page name', `<input data-scope="page" data-k="name" data-before="${esc(p.name)}" value="${esc(p.name)}">`)}
       ${ai ? field('Notes for the agent', `<textarea data-scope="page" data-k="notes" rows="4" placeholder="How should this page work? e.g. sticky header, the signup form posts to /api/signup">${esc(p.notes)}</textarea>`) : ''}
     </div>
     <h4>Comments (${comments.length})</h4><div class="group">`;
@@ -362,8 +368,30 @@ function elementPanel(el) {
   return html;
 }
 
+// Links are stored by page name, so a renamed page takes its links along.
+function relink(oldName, newName) {
+  const same = (link) => link?.trim().toLowerCase() === oldName.toLowerCase();
+  for (const p of project.pages) {
+    for (const v of Object.keys(VIEWS)) {
+      for (const el of p[v].elements) {
+        if (same(el.behavior?.link)) el.behavior = { ...el.behavior, link: newName };
+      }
+    }
+  }
+}
+
 let fieldCheckpointed = false;
 inspector.addEventListener('focusin', () => (fieldCheckpointed = false));
+inspector.addEventListener('change', (e) => {
+  if (e.target.dataset.scope !== 'page' || e.target.dataset.k !== 'name') return;
+  const p = page();
+  const { before } = e.target.dataset; // typing has already changed p.name
+  p.name = e.target.value = p.name.trim() || before;
+  relink(before, p.name);
+  e.target.dataset.before = p.name;
+  persist();
+  renderPages();
+});
 
 function liveUpdate(el, patch) {
   if (!fieldCheckpointed) {
@@ -463,7 +491,7 @@ $('#fontInput').onchange = async (e) => {
   if (!FONT_TYPES[ext]) return toast('Use a .ttf, .otf, .woff or .woff2 font file.');
   const dataUrl = await readAsDataURL(file);
   const src = `data:${FONT_TYPES[ext]};base64,${dataUrl.split(',')[1]}`;
-  const name = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim();
+  const name = file.name.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/["\\<>{};]/g, '').trim();
   project.fonts = project.fonts.filter((f) => f.name !== name).concat({ name, src, ext });
   registerCustomFonts(project.fonts);
   const el = findEl(ui.selectedId);
@@ -478,7 +506,7 @@ $('#fontInput').onchange = async (e) => {
 // ---------- zoom ----------
 
 function applyZoom() {
-  if (ui.fit) ui.zoom = Math.min(1, (stage.clientWidth - 180) / spec().width);
+  if (ui.fit) ui.zoom = Math.min(1, Math.max(0.1, (stage.clientWidth - 180) / spec().width));
   artboard.style.transform = `scale(${ui.zoom})`;
   artboard.style.setProperty('--z', ui.zoom);
   sizer.style.width = spec().width * ui.zoom + 'px';
@@ -493,6 +521,23 @@ function stepZoom(dir) {
   ui.zoom = next;
   applyZoom();
 }
+
+// ⌘/Ctrl + scroll (or a trackpad pinch) zooms around the pointer.
+stage.addEventListener(
+  'wheel',
+  (e) => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const before = boardPoint(e);
+    ui.fit = false;
+    ui.zoom = Math.min(4, Math.max(0.1, ui.zoom * Math.exp(-e.deltaY * 0.01)));
+    applyZoom();
+    const after = boardPoint(e);
+    stage.scrollLeft += (before.x - after.x) * ui.zoom;
+    stage.scrollTop += (before.y - after.y) * ui.zoom;
+  },
+  { passive: false },
+);
 
 $('#zoomIn').onclick = () => stepZoom(1);
 $('#zoomOut').onclick = () => stepZoom(-1);
@@ -604,6 +649,8 @@ layer.addEventListener('pointerdown', (e) => {
     start: p,
     moved: false,
     orig: { x: el.x, y: el.y, w: el.w ?? node.offsetWidth, h: el.h, points: el.points },
+    box: { w: node.offsetWidth, h: node.offsetHeight },
+    targets: snapTargets(boxesExcept(el.id), spec().width, spec().screen, doc().screens),
   };
   layer.setPointerCapture(e.pointerId);
   if (ui.selectedId !== el.id) select(el.id);
@@ -633,8 +680,13 @@ layer.addEventListener('pointermove', (e) => {
 
   const { el, orig } = drag;
   if (drag.mode === 'move') {
-    el.x = Math.round(orig.x + dx);
-    el.y = Math.round(orig.y + dy);
+    const box = { x: orig.x + dx, y: orig.y + dy, ...drag.box };
+    // Comments point at things rather than line up with them; Alt turns snapping off.
+    const free = e.altKey || el.type === 'comment';
+    const s = snap(box, drag.targets, free ? -1 : 6 / ui.zoom);
+    el.x = s.x;
+    el.y = s.y;
+    showSnapLines(s);
   } else if (el.type === 'image') {
     el.w = Math.max(20, Math.round(orig.w + dx));
     el.h = e.shiftKey ? Math.max(20, Math.round(orig.h + dy)) : Math.round((el.w * orig.h) / orig.w);
@@ -647,6 +699,23 @@ layer.addEventListener('pointermove', (e) => {
   }
   refreshNode(el);
 });
+
+function boxesExcept(id) {
+  return doc()
+    .elements.filter((e) => e.id !== id && (e.type === 'image' || e.type === 'text'))
+    .map((e) => ({ x: e.x, y: e.y, w: nodeFor(e.id).offsetWidth, h: nodeFor(e.id).offsetHeight }));
+}
+
+function showSnapLines({ lineX, lineY }) {
+  guides.querySelectorAll('.snap').forEach((n) => n.remove());
+  for (const [cls, side, at] of [['snap-x', 'left', lineX], ['snap-y', 'top', lineY]]) {
+    if (at === null) continue;
+    const line = document.createElement('div');
+    line.className = `snap ${cls}`;
+    line.style[side] = at + 'px';
+    guides.append(line);
+  }
+}
 
 // The mousedown that follows pointerdown would move focus out of a text box we just opened.
 layer.addEventListener('mousedown', (e) => {
@@ -698,8 +767,11 @@ const round1 = (v) => Math.round(v * 10) / 10;
 
 // ---------- text editing on the canvas ----------
 
+let textBefore; // the element as it was when editing started
+
 function startEditing(id, undoable = true) {
   if (undoable) checkpoint();
+  textBefore = JSON.stringify(findEl(id));
   ui.editingId = id;
   ui.selectedId = id;
   render(); // renderBoard calls beginEditing()
@@ -731,6 +803,8 @@ function finishEditing(node) {
       doc().elements = doc().elements.filter((x) => x !== el);
       ui.selectedId = null;
     }
+    // Nothing changed (or a new box was left empty): don't leave an undo step that does nothing.
+    if (JSON.stringify(el) === textBefore && (text.trim() || !el.text)) pageHistory().undo.pop();
   }
   persist();
   render();
@@ -795,6 +869,58 @@ function reorder(toFront) {
   });
 }
 
+// ---------- copy, cut, duplicate, nudge ----------
+
+const CLIP_TYPE = 'application/x-webmaker';
+
+function onCopy(e) {
+  const el = findEl(ui.selectedId);
+  if (!el || isTyping(e.target) || modalOpen() || getSelection().toString()) return;
+  e.preventDefault();
+  e.clipboardData.setData(CLIP_TYPE, JSON.stringify({ from: `${ui.pageId}:${ui.view}`, el }));
+  if (el.type === 'text') e.clipboardData.setData('text/plain', el.text);
+  if (e.type === 'cut') deleteSelected();
+}
+document.addEventListener('copy', onCopy);
+document.addEventListener('cut', onCopy);
+
+// Adds a copy: just beside the original on the same page, or centred (and shrunk to fit) on another.
+function insertCopy(source, samePlace) {
+  const el = cleanElement(source);
+  if (!el) return;
+  el.id = uid();
+  if (samePlace) {
+    el.x += 24;
+    el.y += 24;
+  } else {
+    const k = Math.min(1, spec().width / (el.w || 1));
+    if (el.w) el.w = Math.round(el.w * k);
+    if (el.h) el.h = Math.round(el.h * k);
+    if (el.points) el.points = el.points.map(([x, y]) => [round1(x * k), round1(y * k)]);
+    const at = viewCenter();
+    el.x = Math.round(Math.max(0, at.x - (el.w || 0) / 2));
+    el.y = Math.round(Math.max(0, at.y - (el.h || 0) / 2));
+  }
+  change(() => {
+    doc().elements.push(el);
+    ui.selectedId = el.id;
+    ui.tool = 'select';
+  });
+}
+
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+let lastNudge = { id: null, t: 0 };
+function nudge([dx, dy], step) {
+  const el = findEl(ui.selectedId);
+  const now = performance.now();
+  if (lastNudge.id !== el.id || now - lastNudge.t > 800) checkpoint(); // a run of presses is one undo step
+  lastNudge = { id: el.id, t: now };
+  el.x += dx * step;
+  el.y += dy * step;
+  persist();
+  render();
+}
+
 // ---------- images + pasted text ----------
 
 function readAsDataURL(file) {
@@ -817,7 +943,10 @@ async function readImage(file) {
 async function addImages(files, at) {
   const images = files.filter((f) => f.type.startsWith('image/'));
   if (!images.length) return;
-  const loaded = await Promise.all(images.map(async (f) => ({ ...(await readImage(f)), name: f.name })));
+  const results = await Promise.allSettled(images.map(async (f) => ({ ...(await readImage(f)), name: f.name })));
+  const loaded = results.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  if (loaded.length < images.length) toast('Some images could not be read. Try PNG, JPEG, WebP or SVG.');
+  if (!loaded.length) return;
   const W = spec().width;
   let id;
   change(() => {
@@ -847,6 +976,13 @@ const isTyping = (t) => !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SE
 
 document.addEventListener('paste', (e) => {
   if (isTyping(e.target) || modalOpen()) return;
+  const clip = e.clipboardData.getData(CLIP_TYPE);
+  if (clip) {
+    e.preventDefault();
+    const { from, el } = JSON.parse(clip);
+    insertCopy(el, from === `${ui.pageId}:${ui.view}`);
+    return;
+  }
   const files = [...e.clipboardData.files];
   if (files.some((f) => f.type.startsWith('image/'))) {
     e.preventDefault();
@@ -901,7 +1037,18 @@ document.addEventListener('keydown', (e) => {
   const mod = e.metaKey || e.ctrlKey;
   if (mod && e.key.toLowerCase() === 'z') {
     e.preventDefault();
-    undo();
+    if (e.shiftKey) redo();
+    else undo();
+    return;
+  }
+  if (mod && e.key.toLowerCase() === 'd') {
+    e.preventDefault();
+    if (findEl(ui.selectedId)) insertCopy(findEl(ui.selectedId), true);
+    return;
+  }
+  if (ARROWS[e.key] && !mod && findEl(ui.selectedId)) {
+    e.preventDefault();
+    nudge(ARROWS[e.key], e.shiftKey ? 10 : 1);
     return;
   }
   if (mod || e.altKey) return;
@@ -960,7 +1107,9 @@ function renamePage(span, p) {
   input.focus();
   input.select();
   const done = () => {
-    p.name = input.value.trim() || p.name;
+    const oldName = p.name;
+    p.name = input.value.trim() || oldName;
+    if (p.name !== oldName) relink(oldName, p.name);
     persist();
     renderPages();
     renderInspector();
@@ -1024,7 +1173,11 @@ $('#connectForm').onsubmit = (e) => {
   page().url = value;
   persist();
   render();
-  toast('Connected. If the page stays blank, the site blocks being embedded.');
+  // Browsers refuse http pages inside an https one, except on this computer.
+  const { protocol, hostname } = new URL(value);
+  const local = /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost)$/.test(hostname);
+  if (location.protocol === 'https:' && protocol === 'http:' && !local) toast('Browsers block http:// sites here. Use the https:// address.');
+  else toast('Connected. If the page stays blank, the site blocks being embedded.');
 };
 
 $('#disconnectBtn').onclick = () => {
@@ -1086,6 +1239,7 @@ SIZES.label.forEach((label, i) => {
 });
 
 $('#undoBtn').onclick = undo;
+$('#redoBtn').onclick = redo;
 $('#deleteBtn').onclick = deleteSelected;
 
 // ---------- top bar menus ----------
@@ -1209,13 +1363,11 @@ $('#projectInput').onchange = async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
-  let incoming;
+  let incoming = null;
   try {
-    incoming = JSON.parse(await file.text()).project;
+    incoming = cleanProject(JSON.parse(await file.text()).project);
   } catch {}
-  if (!incoming?.pages?.length || !incoming.pages.every((p) => p.web?.elements && p.mobile?.elements)) {
-    return toast('That file is not a Webmaker project.');
-  }
+  if (!incoming) return toast('That file is not a Webmaker project.');
   const hasWork = project.pages.some((p) => p.web.elements.length || p.mobile.elements.length);
   if (hasWork && !confirm(`Replace "${project.name}" with "${incoming.name}"? Save the current project first if you want to keep it.`)) return;
   replacing = true;
@@ -1327,7 +1479,18 @@ $('#buildOpen').onclick = async () => {
   // Swap assets/... paths for the image and font data so the page works on its own.
   const files = [...(await builtFilesNow())].sort((a, b) => b.path.length - a.path.length);
   for (const f of files) html = html.split(f.path).join(f.src);
-  win.location = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  // The built page runs in a sandboxed frame: on this origin, its scripts could read the saved API key.
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  const shell = `<!doctype html><meta charset="utf-8"><title>${escapeHtml(project.name)}</title>
+    <style>html,body,iframe{margin:0;width:100%;height:100%;border:0;display:block;overflow:hidden}</style>
+    <iframe src="${new URL('built.html', location.href)}" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox"></iframe>
+    <script>
+      const frame = document.querySelector('iframe');
+      frame.addEventListener('load', async () => {
+        frame.contentWindow.postMessage(await (await fetch('${url}')).text(), '*');
+      }, { once: true });
+    <\/script>`;
+  win.location = URL.createObjectURL(new Blob([shell], { type: 'text/html' }));
 };
 
 $('#buildDownload').onclick = async () => {
@@ -1366,3 +1529,4 @@ chooser.querySelectorAll('[data-choose]').forEach((b) => {
 
 renderSwatches();
 render();
+if (window.innerWidth < 700) toast('Webmaker is made for bigger screens. Open it on a computer to design.');

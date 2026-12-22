@@ -80,6 +80,7 @@ function render(live = false) {
     });
     requestAnimationFrame(() => frame.querySelectorAll('.anim').forEach((n) => (n.style.transition = '')));
   } else watchEntrances(frame);
+  drift();
 }
 
 // Entrance transitions play when an element scrolls into view.
@@ -93,17 +94,18 @@ function watchEntrances(frame) {
   frame.querySelectorAll('.anim:not(.anim-float):not(.anim-parallax)').forEach((n) => observer.observe(n));
 }
 
-// Parallax elements drift against the scroll.
-window.addEventListener(
-  'scroll',
-  () => {
-    document.querySelectorAll('.anim-parallax').forEach((n) => {
-      const r = n.getBoundingClientRect();
-      n.style.translate = `0 ${((r.top + r.height / 2 - innerHeight / 2) * -0.15).toFixed(1)}px`;
-    });
-  },
-  { passive: true },
-);
+// Parallax elements drift against the scroll. Measured from the layout position, which the drift doesn't change.
+const stillMotion = matchMedia('(prefers-reduced-motion: reduce)');
+function drift() {
+  const page = $('.page');
+  if (!page || stillMotion.matches) return;
+  const scale = page.getBoundingClientRect().width / page.offsetWidth;
+  const middle = (scrollY + innerHeight / 2) / scale;
+  page.querySelectorAll('.anim-parallax').forEach((n) => {
+    n.style.transform = `translateY(${((n.offsetTop + n.offsetHeight / 2 - middle) * -0.15).toFixed(1)}px)`;
+  });
+}
+window.addEventListener('scroll', drift, { passive: true });
 
 // Links: a page name (or its slug) opens that page here; anything else opens as a URL.
 $('#root').addEventListener('click', (e) => {
@@ -112,7 +114,8 @@ $('#root').addEventListener('click', (e) => {
   const norm = (s) => s.toLowerCase().replace(/^[/#]+/, '').replace(/[^a-z0-9]+/g, '-');
   const target = project.pages.find((p) => norm(p.name) === norm(link));
   if (target) go({ pageId: target.id });
-  else window.open(/^[a-z]+:/i.test(link) ? link : 'https://' + link, '_blank', 'noopener');
+  else if (/^(https?|mailto|tel):/i.test(link)) window.open(link, '_blank', 'noopener');
+  else if (!/^[a-z]+:(?!\d)/i.test(link)) window.open('https://' + link, '_blank', 'noopener');
 });
 
 function go(patch) {
@@ -131,7 +134,7 @@ $('#replay').onclick = () => {
   document.querySelectorAll('.anim.in').forEach((n) => n.classList.remove('in'));
   requestAnimationFrame(() => requestAnimationFrame(() => watchEntrances(document.querySelector('.page'))));
 };
-window.addEventListener('resize', () => project && render());
+window.addEventListener('resize', () => project && render(true));
 
 new BroadcastChannel('webmaker').onmessage = () => load(true);
 

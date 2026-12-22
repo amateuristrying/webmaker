@@ -6,6 +6,7 @@
 // The same kit feeds the zip download and Build with Claude.
 import { VIEWS, ANIMATIONS, HOVERS, renderElement } from './render.js';
 import { agentInstructions, STACKS } from './agent.js';
+import { embeddedFontCSS } from './fonts.js';
 
 const JSZIP_URL = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm';
 const HTML_TO_IMAGE_URL = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/+esm';
@@ -83,7 +84,7 @@ export async function prepareKit(project) {
         continue;
       }
 
-      const canvas = await renderView(doc, spec, !page.url, toCanvas, { comments: true });
+      const canvas = await renderView(doc, spec, !page.url, toCanvas, { comments: true, fonts: project.fonts });
       const shots = [];
       for (let i = 0; i < doc.screens; i++) {
         const path = `screens/${slug(page.name)}-${view}-${i + 1}.png`;
@@ -105,7 +106,9 @@ export async function prepareKit(project) {
         comments.forEach((c, i) => {
           const { screen, y } = place(c, spec);
           const status = c.resolved ? ' *(resolved)*' : '';
-          lines.push(`${i + 1}. (screen ${screen}, x ${Math.round(c.x)}, y ${y}) ${c.text?.trim() || '(empty)'}${status}`);
+          const on = elementUnder(c, doc.elements);
+          const about = on ? `, on ${on.type === 'image' ? `\`${assetPath(on)}\`` : `the text "${shorten(on.text)}"`}` : '';
+          lines.push(`${i + 1}. (screen ${screen}, x ${Math.round(c.x)}, y ${y}${about}) ${c.text?.trim() || '(empty)'}${status}`);
         });
         lines.push('');
       }
@@ -147,7 +150,7 @@ export async function downloadLongImage(project, page, view, format) {
   const { toCanvas } = await import(HTML_TO_IMAGE_URL);
   const jpeg = format === 'jpeg';
   // JPEG has no transparency, so it always gets a white background.
-  const canvas = await renderView(page[view], VIEWS[view], jpeg || !page.url, toCanvas, { comments: false });
+  const canvas = await renderView(page[view], VIEWS[view], jpeg || !page.url, toCanvas, { comments: false, fonts: project.fonts });
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, jpeg ? 'image/jpeg' : 'image/png', 0.92));
   download(blob, `${slug(project.name)}-${slug(page.name)}-${view}.${jpeg ? 'jpg' : 'png'}`);
 }
@@ -156,6 +159,24 @@ function place(el, spec) {
   const screen = Math.max(0, Math.floor(el.y / spec.screen)) + 1;
   return { screen, y: Math.round(el.y - (screen - 1) * spec.screen) };
 }
+
+// The image or text a comment pin points at, so an agent doesn't have to work it out from coordinates.
+// Text boxes have no stored height (or width, when it is "auto"), so those are estimated.
+function elementUnder(pin, elements) {
+  const hits = elements.filter((el) => {
+    if (el.type !== 'text' && el.type !== 'image') return false;
+    const rows = el.type === 'text' ? el.text.split('\n') : [];
+    const w = el.w ?? Math.max(...rows.map((r) => r.length)) * el.fontSize * 0.55;
+    const h = el.h ?? rows.length * el.fontSize * (el.lineHeight || 1.25);
+    return pin.x >= el.x && pin.x <= el.x + w && pin.y >= el.y && pin.y <= el.y + h;
+  });
+  return hits.find((el) => el.type === 'text') || hits.at(-1);
+}
+
+const shorten = (text) => {
+  const line = text.replace(/\s+/g, ' ').trim();
+  return line.length > 40 ? line.slice(0, 40) + '…' : line;
+};
 
 function describe(el, spec, assetPath, settings, ai) {
   const { screen, y } = place(el, spec);
@@ -186,7 +207,7 @@ function describe(el, spec, assetPath, settings, ai) {
   return extras.length ? `${line}. ${extras.join('. ')}.` : line;
 }
 
-async function renderView(doc, spec, whiteBackground, toCanvas, { comments }) {
+async function renderView(doc, spec, whiteBackground, toCanvas, { comments, fonts }) {
   const height = doc.screens * spec.screen;
   const box = document.createElement('div');
   box.className = 'artboard';
@@ -213,7 +234,9 @@ async function renderView(doc, spec, whiteBackground, toCanvas, { comments }) {
   try {
     await document.fonts.ready;
     await Promise.all([...box.querySelectorAll('img')].map((img) => img.decode().catch(() => {})));
-    return await toCanvas(box, { width: spec.width, height, pixelRatio: 1 });
+    // If the fonts can't be fetched, leave it to the library to find them.
+    const fontEmbedCSS = await embeddedFontCSS(doc.elements, fonts).catch(() => undefined);
+    return await toCanvas(box, { width: spec.width, height, pixelRatio: 1, fontEmbedCSS });
   } finally {
     box.remove();
   }

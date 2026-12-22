@@ -66,8 +66,9 @@ window.addEventListener('pointermove', (e) => {
 });
 
 const clock = new THREE.Clock();
+const stillMotion = matchMedia('(prefers-reduced-motion: reduce)');
 renderer.setAnimationLoop(() => {
-  const t = clock.getElapsedTime();
+  const t = stillMotion.matches ? 1 : clock.getElapsedTime();
   logo.rotation.y += (Math.sin(t * 0.55) * 0.6 + pointer.x * 0.5 - logo.rotation.y) * 0.08;
   logo.rotation.x += (Math.sin(t * 0.4) * 0.25 + pointer.y * 0.4 - logo.rotation.x) * 0.08;
   logo.position.y = Math.sin(t * 1.1) * 0.12;

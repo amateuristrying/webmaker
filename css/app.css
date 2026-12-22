@@ -254,6 +254,10 @@ input { font: inherit; color: inherit; }
   font-family: ui-monospace, Menlo, monospace;
 }
 
+.snap { position: absolute; background: #ff2d95; }
+.snap-x { top: 0; bottom: 0; width: calc(1px / var(--z)); }
+.snap-y { left: 0; right: 0; height: calc(1px / var(--z)); }
+
 .empty-hint {
   position: absolute;
   left: 0;
@@ -676,4 +680,28 @@ body.ai-off .ai-only { display: none !important; }
   font: 11px/1.45 ui-monospace, Menlo, monospace;
   color: #9a9aa0;
   white-space: pre-wrap;
+}
+
+/* ---------- smaller windows ---------- */
+
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+
+@media (max-width: 1240px) {
+  .topbar { gap: 8px; padding: 0 10px; }
+  .project-name { width: 120px; }
+  .connect input { width: 100px; }
+  .seg button { padding: 5px 10px; }
+  .secondary, .primary { padding: 7px 10px; }
+  .main { grid-template-columns: 160px minmax(0, 1fr) 240px; }
+  .stage { padding-left: 80px; padding-right: 40px; }
+  .dock, .banner { left: calc(50% - 40px); }
+  .zoom { right: 254px; bottom: 76px; }
+}
+@media (max-width: 1040px) {
+  .brand { font-size: 0; gap: 0; }
+  .topbar .connect input { width: 70px; }
+  .sizes, .sizes + .sep { display: none; }
+}
+@media (max-height: 640px) {
+  .help { display: none; }
 }

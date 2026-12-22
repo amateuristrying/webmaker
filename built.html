@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Built site</title>
+<script>
+  // The frame a site from Build with Claude runs in (see #buildOpen in js/app.js). It has a real URL so the
+  // site's #/page links work. It only accepts a page while sandboxed: anywhere else, that page's scripts
+  // would run on Webmaker's origin and could read the saved API key.
+  if (self.origin === 'null') {
+    addEventListener('message', (e) => {
+      document.open();
+      document.write(e.data);
+      document.close();
+    }, { once: true });
+  }
+</script>
