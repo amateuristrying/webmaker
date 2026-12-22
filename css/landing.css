@@ -94,9 +94,10 @@ html, body {
   gap: 24px;
   min-height: calc(100vh - 80px);
   padding: 0 40px 40px;
+  overflow: clip;
 }
 
-.copy { max-width: 520px; padding-left: 4vw; }
+.copy { position: relative; z-index: 1; max-width: 520px; padding-left: 4vw; }
 
 .eyebrow {
   font-family: ui-monospace, Menlo, monospace;
@@ -155,7 +156,8 @@ h1 {
 
 #ascii {
   position: absolute;
-  inset: 0;
+  inset: -25%; /* room for objects to spill past their box */
+  pointer-events: none;
   overflow: hidden;
 }
 

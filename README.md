@@ -20,6 +20,7 @@ To deploy on Cloudflare Pages: no framework preset, no build command, output dir
 | File | Does |
 | --- | --- |
 | `index.html`, `js/landing.js` | Landing page |
+| `js/ascii.js`, `js/objects.js` | Its ASCII renderer, and the 3D objects it draws |
 | `app.html`, `js/app.js` | The editor |
 | `preview.html`, `js/preview.js` | Live preview with transitions, hover effects and links |
 | `built.html` | Sandboxed frame that shows a site made by Build with Claude |
